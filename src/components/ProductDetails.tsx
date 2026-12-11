@@ -1,6 +1,7 @@
 import { useSingleProduct } from '@/hooks/UseProduct'
 import { useCart } from '@/store/cartStore'
 import type { TProduct } from '@/types/product.types'
+import { formatStoreLocation } from '@/types/store.types'
 import { motion } from 'framer-motion'
 import { useProduct } from '@/hooks/UseProduct'
 import { useParams } from '@tanstack/react-router'
@@ -244,7 +245,7 @@ const ProductDetails: React.FC<{ productId: string; onBack?: () => void }> = ({
               <strong>Name:</strong> {product.store.store_name}
             </p>
             <p>
-              <strong>Location:</strong> {product.store.location}
+              <strong>Location:</strong> {formatStoreLocation(product.store.location)}
             </p>
             <p>
               <strong>Verified:</strong>{' '}

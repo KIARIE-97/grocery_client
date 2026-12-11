@@ -20,6 +20,8 @@ interface OrderMapModalProps {
   deliveryLocation: string
   storeName: string
   customerName: string
+  pickupCoordinates?: [number, number]
+  deliveryCoordinates?: [number, number]
 }
 
 export function OrderMapModal({
@@ -29,6 +31,8 @@ export function OrderMapModal({
   deliveryLocation,
   storeName,
   customerName,
+  pickupCoordinates,
+  deliveryCoordinates,
 }: OrderMapModalProps) {
   const [pickupCoords, setPickupCoords] = useState<[number, number] | null>(
     null,
@@ -42,23 +46,18 @@ export function OrderMapModal({
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-  // Replace with your OpenRouteService API key
-  const ORS_API_KEY =
-    import.meta.env.VITE_OPENROUTE_API_KEY 
-    if (!ORS_API_KEY) {
-        console.error('OpenRouteService API key is not set')
-        return null
-    }
+  const ORS_API_KEY = import.meta.env.VITE_OPENROUTE_API_KEY as string | undefined
   useEffect(() => {
     if (!isOpen) return
 
-    const geocode = async (address: string) => {
-      const parsedAddress = address.replace('kenya', '').trim()
+    const geocode = async (address: string): Promise<[number, number] | null> => {
+      if (!ORS_API_KEY || !address.trim()) return null
+      const parsedAddress = address.replace(/kenya/i, '').trim()
       try {
-        // Using OpenRouteService Geocoding instead of Nominatim
         const response = await fetch(
           `https://api.openrouteservice.org/geocode/search?api_key=${ORS_API_KEY}&text=${encodeURIComponent(parsedAddress)}&boundary.country=KEN`,
         )
+        if (!response.ok) throw new Error(`Address lookup failed (${response.status})`)
         const data = await response.json()
         if (data?.features?.length > 0) {
           const [lon, lat] = data.features[0].geometry.coordinates
@@ -76,50 +75,49 @@ export function OrderMapModal({
       setError(null)
 
       try {
-        const pickup = await geocode(pickupLocation)
-        const delivery = await geocode(deliveryLocation)
+        const isValidCoordinate = (coords?: [number, number]) =>
+          !!coords && coords.every(Number.isFinite) && coords.some((value) => value !== 0)
+        const pickup = isValidCoordinate(pickupCoordinates)
+          ? pickupCoordinates!
+          : await geocode(pickupLocation)
+        const delivery = isValidCoordinate(deliveryCoordinates)
+          ? deliveryCoordinates!
+          : await geocode(deliveryLocation)
 
         if (!pickup || !delivery) {
-          throw new Error(
-            'Could not find coordinates for one or both locations',
-          )
+          throw new Error(ORS_API_KEY
+            ? 'Could not find coordinates for one or both locations. Check the saved addresses.'
+            : 'Saved map coordinates are missing. Add valid coordinates to both locations or configure VITE_OPENROUTE_API_KEY.')
         }
 
         setPickupCoords(pickup)
         setDeliveryCoords(delivery)
 
-        // Get directions from OpenRouteService
-        const response = await fetch(
-          `https://api.openrouteservice.org/v2/directions/driving-car?api_key=${ORS_API_KEY}`,
-          {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({
-              coordinates: [
-                [pickup[1], pickup[0]], // ORS uses [lon, lat] format
-                [delivery[1], delivery[0]],
-              ],
-              instructions: false,
-            }),
-          },
-        )
-
-        const routeData = await response.json()
-
-        if (routeData?.routes?.length > 0) {
-          const routeGeometry = routeData.routes[0].geometry
-          // Decode polyline to get coordinates
-          const decodedRoute = decodePolyline(routeGeometry)
-          setRoute(decodedRoute)
-
-          // Set distance (in meters) and duration (in seconds)
-          setDistance(routeData.routes[0].summary.distance)
-          setDuration(routeData.routes[0].summary.duration)
-        } else {
-          // Fallback to straight line if no route found
-          setRoute([pickup, delivery])
+        setRoute([pickup, delivery])
+        if (ORS_API_KEY) {
+          try {
+            const response = await fetch(
+              `https://api.openrouteservice.org/v2/directions/driving-car?api_key=${ORS_API_KEY}`,
+              {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  coordinates: [[pickup[1], pickup[0]], [delivery[1], delivery[0]]],
+                  instructions: false,
+                }),
+              },
+            )
+            if (response.ok) {
+              const routeData = await response.json()
+              if (routeData?.routes?.length > 0) {
+                setRoute(decodePolyline(routeData.routes[0].geometry))
+                setDistance(routeData.routes[0].summary.distance)
+                setDuration(routeData.routes[0].summary.duration)
+              }
+            }
+          } catch (routeError) {
+            console.warn('Directions unavailable; showing direct route:', routeError)
+          }
         }
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Failed to load map data')
@@ -130,7 +128,15 @@ export function OrderMapModal({
     }
 
     fetchRoute()
-  }, [isOpen, pickupLocation, deliveryLocation])
+  }, [
+    isOpen,
+    pickupLocation,
+    deliveryLocation,
+    pickupCoordinates?.[0],
+    pickupCoordinates?.[1],
+    deliveryCoordinates?.[0],
+    deliveryCoordinates?.[1],
+  ])
 
   // Helper function to decode OpenRouteService polyline
   const decodePolyline = (encoded: string): [number, number][] => {

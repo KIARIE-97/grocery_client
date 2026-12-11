@@ -4,10 +4,9 @@ import {
   useAssignOrderToDriver,
   useGenerateDeliveryOtp,
   useOrders,
-  useUpdateOrderStatus,
   useVerifyDeliveryOtp,
-  type OStatus,
 } from '@/hooks/useOrder'
+import { useMarkCashReceived } from '@/hooks/usePayment'
 import { useStore } from '@/hooks/useStore'
 import { authStore } from '@/store/authStore'
 import type { TOrder } from '@/types/order.types'
@@ -23,10 +22,9 @@ export const Route = createFileRoute('/driver/orders')({
 
 function DriverOrders() {
   const { data: orders, isLoading, error, refetch } = useOrders()
-  const updateOrderStatus = useUpdateOrderStatus()
   const assignOrder = useAssignOrderToDriver()
   const auth = authStore
-  const [expandedOrderId, setExpandedOrderId] = useState<number | null>(null)
+  const [expandedOrderId, setExpandedOrderId] = useState<string | null>(null)
   const [activeTab, setActiveTab] = useState<'available' | 'my'>('available')
 
   const driverId = auth.state.driver?.id
@@ -83,22 +81,15 @@ function DriverOrders() {
   //      },
   //    )
   //  }
-  const handleTakeOrder = async (orderId: number) => {
+  const handleTakeOrder = async (orderId: string) => {
     try {
       if (!driverId) {
         toast.error('Driver authentication failed')
         return
       }
 
-      // First update the status
-      await updateOrderStatus.mutateAsync({
-        orderId: String(orderId),
-        status: 'out_for_delivery' as OStatus,
-      })
-
-      // Then assign the driver
       await assignOrder.mutateAsync({
-        orderId: String(orderId),
+        orderId,
         driverId: Number(driverId),
       })
 
@@ -113,7 +104,7 @@ function DriverOrders() {
       console.error('Assignment error:', error)
     }
   }
-  const toggleOrderDetails = (orderId: number) => {
+  const toggleOrderDetails = (orderId: string) => {
     setExpandedOrderId(expandedOrderId === orderId ? null : orderId)
   }
 
@@ -229,8 +220,8 @@ function DriverOrders() {
 interface OrderCardProps {
   order: TOrder
   isExpanded: boolean
-  onTakeOrder?: (orderId: number) => void
-  onToggleDetails: (orderId: number) => void
+  onTakeOrder?: (orderId: string) => void
+  onToggleDetails: (orderId: string) => void
   isAssigned: boolean
   isTakingOrder?: boolean
 }
@@ -248,11 +239,32 @@ function OrderCard({
     data: TStore | undefined
     isLoading: boolean
   }
+  const storeLocation = store?.location
+  const pickupAddress = typeof storeLocation === 'string'
+    ? storeLocation
+    : [storeLocation?.addressLine1, storeLocation?.city, storeLocation?.country]
+        .filter(Boolean)
+        .join(', ')
+  const coordinates = (latitude?: number | string, longitude?: number | string): [number, number] | undefined => {
+    const lat = Number(latitude)
+    const lon = Number(longitude)
+    return Number.isFinite(lat) && Number.isFinite(lon) && (lat !== 0 || lon !== 0)
+      ? [lat, lon]
+      : undefined
+  }
+  const pickupCoordinates = typeof storeLocation === 'string'
+    ? undefined
+    : coordinates(storeLocation?.latitude, storeLocation?.longitude)
+  const deliveryCoordinates = coordinates(
+    order.delivery_address?.latitude,
+    order.delivery_address?.longitude,
+  )
   // const { data: store, isLoading: storeLoading } = useStore(order.store.id ?? '') as { data: TStore | undefined, isLoading: boolean }
   const [otp, setOtp] = useState('')
   const [showOtpInput, setShowOtpInput] = useState(false)
   const generateOtp = useGenerateDeliveryOtp()
   const verifyOtp = useVerifyDeliveryOtp()
+  const markCashReceived = useMarkCashReceived()
 
   const [isMapOpen, setIsMapOpen] = useState(false)
 
@@ -372,7 +384,7 @@ setOtp('')
                     </h4>
                     <div className="mt-2 text-sm">
                       <p className="font-medium">{store.store_name}</p>
-                      <p className="text-gray-600">{store.location}</p>
+                      <p className="text-gray-600">{pickupAddress || 'Location unavailable'}</p>
                       {/* <a
                         href={`https://maps.google.com/?q=${store.location}`}
                         target="_blank"
@@ -393,7 +405,7 @@ setOtp('')
                         <OrderMapModal
                           isOpen={isMapOpen}
                           onClose={() => setIsMapOpen(false)}
-                          pickupLocation={store?.location || ''}
+                          pickupLocation={pickupAddress}
                           deliveryLocation={
                             order.delivery_address?.addressLine1
                               ? `${order.delivery_address.addressLine1}, ${order.delivery_address.city}, ${order.delivery_address.country}`
@@ -401,6 +413,8 @@ setOtp('')
                           }
                           storeName={store?.store_name || 'Store'}
                           customerName={order.customer?.full_name || 'Customer'}
+                          pickupCoordinates={pickupCoordinates}
+                          deliveryCoordinates={deliveryCoordinates}
                         />
                       )}
                     </div>
@@ -437,7 +451,23 @@ setOtp('')
                 )}
               </button>
             )}
-            {isAssigned && order.status === 'out_for_delivery' && (
+        {isAssigned && order.payment_method === 'cash' && order.payment_status === 'pending' && order.status === 'out_for_delivery' && (
+          <button
+            onClick={async () => {
+              try {
+                await markCashReceived.mutateAsync(order.order_id)
+                toast.success('Cash recorded. You can now verify delivery with the customer.')
+              } catch (error) {
+                toast.error(error instanceof Error ? error.message : 'Could not record cash')
+              }
+            }}
+            disabled={markCashReceived.isPending}
+            className="w-full bg-green-600 hover:bg-green-700 text-white py-2 px-4 rounded-md disabled:opacity-70"
+          >
+            {markCashReceived.isPending ? 'Recording cash...' : 'Mark cash received'}
+          </button>
+        )}
+        {isAssigned && order.status === 'out_for_delivery' && order.payment_status === 'success' && (
               <div className="p-4 border-t border-gray-100">
                 {showOtpInput ? (
                   <div className="space-y-3">

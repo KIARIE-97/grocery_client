@@ -2,6 +2,7 @@ import { createFileRoute, useRouter } from '@tanstack/react-router'
 import { useStore } from '@/hooks/useStore'
 import { useCart } from '@/store/cartStore'
 import type { TProduct } from '@/types/product.types'
+import { formatStoreLocation } from '@/types/store.types'
 import { ShoppingCart, Heart, Star, StarOff } from 'lucide-react'
 import { z } from 'zod'
 import Footer from '@/components/bars/Footer'
@@ -89,7 +90,7 @@ function RouteComponent({ search }: { search: { Id: string } }) {
             Owned by{' '}
             <span className="font-semibold">{store.user?.full_name}</span>
           </div>
-          <div className="text-gray-500 text-xs">{store.location}</div>
+          <div className="text-gray-500 text-xs">{formatStoreLocation(store.location)}</div>
         </div>
       </div>
       {/* Store description */}

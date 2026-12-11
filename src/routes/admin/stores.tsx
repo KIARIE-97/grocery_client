@@ -4,7 +4,7 @@ import GroceryLoader from '@/components/ui/GroceryLoader'
 import { TableModal } from '@/components/ui/TableModal'
 import { useAuth } from '@/hooks/UseAuth'
 import { useStores } from '@/hooks/useStore'
-import type { TStore } from '@/types/store.types'
+import { formatStoreLocation, type TStore } from '@/types/store.types'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import type { ColumnDef } from '@tanstack/react-table'
 import { useMemo, useState } from 'react'
@@ -27,7 +27,7 @@ function RouteComponent() {
                 .toLowerCase()
                 .includes(search.toLowerCase()) ||
               store.store_name.toLowerCase().includes(search.toLowerCase()) ||
-              store.location.toLowerCase().includes(search.toLowerCase()) ||
+              formatStoreLocation(store.location).toLowerCase().includes(search.toLowerCase()) ||
               store.status.toLowerCase().includes(search.toLowerCase()),
           )
         : [],
@@ -100,7 +100,7 @@ function RouteComponent() {
                   <strong>Store Name:</strong> {item.store_name}
                 </div>
                 <div>
-                  <strong>Location:</strong> {item.location}
+                  <strong>Location:</strong> {formatStoreLocation(item.location)}
                 </div>
                 <div>
                   <strong>Status:</strong> {item.status}

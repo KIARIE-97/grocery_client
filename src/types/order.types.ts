@@ -4,7 +4,8 @@ import type { TStore } from "./store.types"
 import type { TDriver, TUserData } from "./user.types"
 
 export type TOrder = {
-  order_id: number
+  order_id: string
+  id?: number
   total_amount: number
   tax_amount: number
   status:
@@ -17,8 +18,9 @@ export type TOrder = {
     | 'delivered'
     | 'cancelled'
     | 'failed'
-  payment_method: 'credit_card' | 'paypal' | 'cash' | 'wallet'
+  payment_method: 'credit_card' | 'paypal' | 'cash' | 'wallet' | 'mpesa'
   payment_status: 'pending' | 'success' | 'failed' | 'refunded'
+  payment?: { status?: 'pending' | 'success' | 'failed' | 'refunded' }
   delivery_schedule_at: string
   driver: TDriver
   delivery_fee: number

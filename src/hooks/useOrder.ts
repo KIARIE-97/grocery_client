@@ -9,11 +9,15 @@ export const useOrders = (): UseQueryResult => {
     queryFn: getOrders,
   })
 }
-export const useOrder = (id: string): UseQueryResult<TOrder, Error> => {
+export const useOrder = (id: string, pollPayment = false): UseQueryResult<TOrder, Error> => {
   return useQuery({
     queryKey: ['orders', id],
     queryFn: () => getOrder(id),
     enabled: !!id,
+    refetchInterval: (query) => {
+      const order = query.state.data
+      return pollPayment && order?.payment_status === 'pending' ? 3000 : false
+    },
   })
 }
 export const useCreateOrder = ()=> {
@@ -31,7 +35,7 @@ export const useUpdateOrder = () => {
   return useMutation<
     TOrder,
     Error,
-    { order_id: string; delivery_schedule_at?: string; status?: OStatus; payment_status: string; delivery_address_id?: string }
+    { order_id: string; delivery_schedule_at?: string; delivery_address_id?: string }
   >({
     mutationKey: ['updateorder'],
     mutationFn: (orderData) => updateOrder(orderData),
@@ -51,7 +55,7 @@ export const useDeleteOrder = (): UseMutationResult<void, Error, string> => {
   })
 }
 
-export type OStatus = 'PREPARING' | 'READY' | 'DELIVERED' | 'COMPLETED'
+export type OStatus = 'ACCEPTED' | 'PREPARING' | 'READY' | 'DELIVERED' | 'COMPLETED'
 
 interface UpdateOrderStatusInput {
   orderId: string
@@ -67,6 +71,7 @@ export const useUpdateOrderStatus = () => {
       updateOrderStatus(orderId, status),
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ['orders'], exact: true })
+      queryClient.invalidateQueries({ queryKey: ['store-orders'] })
       // Optionally: Show a toast or notification to the user
       console.log('Order status updated:', data)
     },

@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import type { TStore } from '@/types/store.types'
+import { formatStoreLocation, type TStore } from '@/types/store.types'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Clock, Star, MapPin, ShoppingBag } from 'lucide-react'
 import StoreDetails from '../StoreDetails'
@@ -94,7 +94,7 @@ export const StoreCard: React.FC<StoreCardProps> = ({ store }) => {
           {/* Location */}
           <div className="flex items-center text-gray-600 mb-3">
             <MapPin className="w-4 h-4 mr-1" />
-            <span className="text-sm">{store.location || 'N/A'}</span>
+            <span className="text-sm">{formatStoreLocation(store.location) || 'N/A'}</span>
           </div>
 
           {/* Hours */}
