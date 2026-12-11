@@ -1,5 +1,4 @@
 import React, { useState } from 'react'
-import { useOrder } from '@/hooks/useOrder'
 import { useCreatePayment } from '@/hooks/usePayment'
 import {
   Dialog,
@@ -12,7 +11,6 @@ import {
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import GroceryLoader from '../ui/GroceryLoader'
 
 type PaymentFormProps = {
   orderId: string
@@ -23,12 +21,10 @@ export const PaymentForm: React.FC<PaymentFormProps> = ({
   orderId,
   onPaymentSuccess,
 }) => {
-  const { data: order, isLoading: orderLoading } = useOrder(orderId)
   const createPayment = useCreatePayment()
 
   const [showPhoneDialog, setShowPhoneDialog] = useState(false)
   const [phone_number, setPhone] = useState('')
-  const [paymentMethod, setPaymentMethod] = useState('mpesa') // or card, etc.
 
   // Handle payment submission
   const handlePayment = (e: React.FormEvent) => {
@@ -41,8 +37,6 @@ export const PaymentForm: React.FC<PaymentFormProps> = ({
       {
         orderId,
         phone_number,
-        amount: order?.total_amount || 0,
-        paymentMethod,
       },
       {
         onSuccess: (payment) => {
@@ -51,12 +45,6 @@ export const PaymentForm: React.FC<PaymentFormProps> = ({
       },
     )
   }
-
-  if (orderLoading) return (
-    <div className="center m-50">
-      <GroceryLoader />
-    </div>
-  )
 
   return (
     <div>
@@ -110,19 +98,7 @@ export const PaymentForm: React.FC<PaymentFormProps> = ({
           </DialogContent>
         </Dialog>
 
-        {/* Payment method (expand as needed) */}
-        <div>
-          <label className="block mb-1 font-medium">Payment Method</label>
-          <select
-            className="border rounded px-2 py-1 w-full"
-            value={paymentMethod}
-            onChange={(e) => setPaymentMethod(e.target.value)}
-          >
-            <option value="mpesa">M-Pesa</option>
-            <option value="card">Card</option>
-            {/* Add other options */}
-          </select>
-        </div>
+        <p className="text-sm text-gray-600">Payment method: M-Pesa</p>
 
         <Button
           type="submit"
