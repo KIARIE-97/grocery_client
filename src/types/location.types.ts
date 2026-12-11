@@ -8,4 +8,6 @@ export type TLocation = {
   state: string
   postalCode: string
   country: string
+  latitude?: number | string
+  longitude?: number | string
 }

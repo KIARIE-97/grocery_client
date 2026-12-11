@@ -1,5 +1,4 @@
-// const url = 'http://localhost:8000'
-const url = 'https://grocerydelivery-api.onrender.com'
+import { url } from './utils'
 
 //helper function to handle api responses and errors
 const handleApiResponse = async (res: Response) => {
@@ -42,6 +41,7 @@ export const LoginUser = async (email: string, password: string, otp: string) =>
   
   } catch(e){
       console.error('Login failed:', e);
+      throw e
   }
 }
 
@@ -60,6 +60,7 @@ export const RegisterUser = async (email: string, password: string, full_name: s
 
   } catch(e){
       console.error('Registration failed:', e);
+      throw e
   }
 }
 export const LogOutUser = async() => {

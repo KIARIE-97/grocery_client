@@ -1,13 +1,14 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { useForm } from '@tanstack/react-form'
 import { useOrder, useUpdateOrder, type OStatus } from '@/hooks/useOrder'
-import { useCreatePayment } from '@/hooks/usePayment'
+import { useCreateCashPayment, useCreatePayment } from '@/hooks/usePayment'
 import { useUserLocations } from '@/hooks/useLocation'
 import { useNavigate, useSearch } from '@tanstack/react-router'
 import { LocationForm } from './Addlocation'
 import { PlusCircle } from 'lucide-react'
 import { AnimatePresence, motion } from 'framer-motion'
 import type { TLocation } from '@/types/location.types'
+import { toast } from 'sonner'
 
 type CheckoutProps = {
   orderId: string
@@ -31,6 +32,7 @@ export const Checkout: React.FC<CheckoutProps> = ({ onPaymentSuccess }) => {
   const [selectedTimeSlot, setSelectedTimeSlot] =
     useState<DeliveryTimeSlot | null>(null)
   const [paymentMethod, setPaymentMethod] = useState<'mpesa' | 'cash'>('mpesa')
+  const [waitingForMpesa, setWaitingForMpesa] = useState(false)
 const navigate = useNavigate()
   interface SearchParams {
     orderId?: string
@@ -40,12 +42,24 @@ const navigate = useNavigate()
   const orderId = (search as SearchParams).orderId?.replace(/"/g, '')
   console.log('orderId:', orderId)
   // Hooks
-  const { data: order, isLoading: orderLoading } = useOrder(orderId ?? '')
+  const { data: order, isLoading: orderLoading } = useOrder(orderId ?? '', waitingForMpesa)
   const { data: userLocations = [], isLoading: locationsLoading } =
     useUserLocations()
   const updateOrder = useUpdateOrder()
   const createPayment = useCreatePayment()
+  const createCashPayment = useCreateCashPayment()
   const [isAddingAddress, setIsAddingAddress] = useState(false)
+
+  useEffect(() => {
+    if (waitingForMpesa && order?.payment_status === 'success' && orderId) {
+      setWaitingForMpesa(false)
+      onPaymentSuccess?.(order.payment)
+      navigate({ to: '/customer/orderplaced', search: { orderId } })
+    } else if (waitingForMpesa && order?.payment_status === 'failed') {
+      setWaitingForMpesa(false)
+      toast.error('M-Pesa payment was not completed. Please try again.')
+    }
+  }, [waitingForMpesa, order?.payment_status, order?.payment, orderId, navigate, onPaymentSuccess])
 
   // Form handling
   const form = useForm({
@@ -61,24 +75,12 @@ const navigate = useNavigate()
     }
 
     try {
- const storeId =
-   order?.products && order.products.length > 0
-     ? order.products[0]?.store?.id
-     : undefined
-
       const updateData: {
         order_id: string
         delivery_schedule_at?: string
         delivery_address_id?: string
-        store_id?: string
-        delivery_fee?: number
-        payment_status: string
-        status?: OStatus
       } = {
         order_id: orderId ?? '',
-        payment_status: 'success',
-        status: 'accepted' as OStatus,
-        store_id: storeId,
       }
       // First update the order with delivery details if needed
       if (selectedDate && selectedTimeSlot && orderId) {
@@ -93,41 +95,20 @@ const navigate = useNavigate()
       }
 
       // First update the order with delivery details
- const updatedOrder = await updateOrder.mutateAsync(updateData)
+ await updateOrder.mutateAsync(updateData)
 
-      // Use the delivery_fee from backend response
-      const deliveryFee = updatedOrder.delivery_fee || 0
-      const total = subtotal + taxAmount + deliveryFee - discountAmount
-      console.log('Updated order:', updatedOrder)
-      console.log('delivery fee', deliveryFee)
-
-      // Then process payment
       if (paymentMethod === 'mpesa' && orderId) {
-        await createPayment.mutateAsync(
-          {
-            orderId,
-            phone_number: value.phoneNumber,
-            amount: total || 0,
-            paymentMethod: 'mpesa',
-          },
-          {
-            onSuccess: (payment) => {
-              onPaymentSuccess?.(payment)
-              navigate({ to: '/customer/orderplaced', search: { orderId } })
-            },
-          },
-        )
+        const payment = await createPayment.mutateAsync({ orderId, phone_number: value.phoneNumber })
+        setWaitingForMpesa(true)
+        toast.info(payment.customerMessage || 'Check your phone and enter your M-Pesa PIN. This page will update after confirmation.')
       } else if (orderId) {
-        // For cash on delivery, just update order status
-        await updateOrder.mutateAsync({
-          order_id: orderId,
-          status: 'accepted' as OStatus,
-          payment_status: 'success',
-        })
-        onPaymentSuccess?.({ method: 'cash' })
+        await createCashPayment.mutateAsync(orderId)
+        onPaymentSuccess?.({ method: 'cash', status: 'pending' })
+        navigate({ to: '/customer/orderplaced', search: { orderId } })
       }
     } catch (error) {
       console.error('Checkout error:', error)
+      toast.error(error instanceof Error ? error.message : 'Checkout failed. Please try again.')
     }
   } else {
     setCurrentStep(currentStep + 1)
@@ -483,10 +464,12 @@ console.log('Order totals:', order)
                 (currentStep === 3 &&
                   paymentMethod === 'mpesa' &&
                   !form.state.values.phoneNumber) ||
-                form.state.isSubmitting
+                form.state.isSubmitting || waitingForMpesa
               }
             >
-              {form.state.isSubmitting
+              {waitingForMpesa
+                ? 'Waiting for M-Pesa...'
+                : form.state.isSubmitting
                 ? 'Processing...'
                 : currentStep === 3
                   ? 'Place Order'

@@ -115,7 +115,7 @@ export const updateOrder = async (orderData: {
   order_id: string
   delivery_schedule_at?: string
   status?: OStatus
-  payment_status: string
+  payment_status?: string
   delivery_address_id?: string
 }): Promise<TOrder> => {
   const numberId = parseInt(orderData.order_id)

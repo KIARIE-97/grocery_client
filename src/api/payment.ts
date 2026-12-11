@@ -39,8 +39,6 @@ const getToken = () => {
 //create payment
 export const createPayment = async (orderId: string, paymentData: any) => {
   const token = getToken()
-  console.log(`Creating payment for order ${orderId} with token: ${token}`)
-  console.log('Creating payment with:', orderId, paymentData)
   const res = await fetch(`${url}/payment/pay`, {
     method: 'POST',
     headers: {
@@ -63,6 +61,30 @@ export const createPayment = async (orderId: string, paymentData: any) => {
     // Optionally, return empty object or throw error
     return {}
   }
+}
+
+export const createCashPayment = async (orderId: string) => {
+  const token = getToken()
+  const res = await fetch(`${url}/payment/cash`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ orderId }),
+  })
+  await handleApiResponse(res)
+  return res.json()
+}
+
+export const markCashReceived = async (orderCode: string) => {
+  const token = getToken()
+  const res = await fetch(`${url}/payment/orders/${encodeURIComponent(orderCode)}/cash-received`, {
+    method: 'PATCH',
+    headers: { Authorization: `Bearer ${token}` },
+  })
+  await handleApiResponse(res)
+  return res.json()
 }
 //fetch all payments
 export const getPayments = async () => {

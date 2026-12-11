@@ -6,7 +6,7 @@ import type { TStore } from '@/types/store.types'
 import { View } from 'lucide-react'
 import GroceryLoader from '../ui/GroceryLoader'
 
-const ORDER_STATUSES = ['PREPARING', 'READY', 'DELIVERED', 'COMPLETED'] as const
+const ORDER_STATUSES = ['ACCEPTED', 'PREPARING', 'READY'] as const
 type OStatus = (typeof ORDER_STATUSES)[number]
 
 const StoreOwnerOrders: React.FC = () => {
@@ -31,20 +31,12 @@ const StoreOwnerOrders: React.FC = () => {
   const {
     data: orders,
     isLoading: ordersLoading,
+    isError: ordersError,
+    error: ordersErrorDetails,
   } = useStoreOrders(selectedStoreId ?? 0)
 
   const updateStatus = useUpdateOrderStatus()
   const [editedStatus, setEditedStatus] = useState<Record<string, OStatus>>({})
-
-  React.useEffect(() => {
-    if (updateStatus.isSuccess && updateStatus.variables?.orderId) {
-      setEditedStatus((prev) => {
-        const copy = { ...prev }
-        copy[updateStatus.variables.orderId] = updateStatus.variables.status
-        return copy
-      })
-    }
-  }, [updateStatus.isSuccess, updateStatus.variables])
 
   // --- UI rendering logic ---
   let content: React.ReactNode = null
@@ -60,6 +52,8 @@ const StoreOwnerOrders: React.FC = () => {
         <GroceryLoader />
       </div>
     )
+  } else if (ordersError) {
+    content = <div className="text-red-600">Could not load orders: {ordersErrorDetails.message}</div>
   } else if (!orders || !Array.isArray(orders) || orders.length === 0) {
     content = <div>No orders for this store.</div>
   } else {
@@ -78,45 +72,61 @@ const StoreOwnerOrders: React.FC = () => {
             <tr key={order.order_id}>
               <td className="border px-2 py-1">{order.order_id}</td>
               <td className="border px-2 py-1">
-                <select
-                  value={
-                    editedStatus[order.order_id] !== undefined
-                      ? editedStatus[order.order_id]
-                      : order.status?.toUpperCase()
-                  }
-                  onChange={(e) =>
-                    setEditedStatus((prev) => ({
-                      ...prev,
-                      [order.order_id]: e.target.value as OStatus,
-                    }))
-                  }
-                  disabled={updateStatus.isPending}
-                >
-                  <option value="PREPARING">Preparing</option>
-                  <option value="READY">Ready</option>
-                </select>
+                {(() => {
+                  const currentStatus = String(order.status).toLowerCase()
+                  const choices: OStatus[] =
+                    currentStatus === 'accepted'
+                      ? ['ACCEPTED', 'PREPARING']
+                      : currentStatus === 'preparing'
+                        ? ['PREPARING', 'READY']
+                        : []
+                  const selectedStatus = editedStatus[order.order_id] ?? currentStatus.toUpperCase()
 
-                <button
-                  className="bg-orange-600 text-white px-2 py-1 rounded"
-                  onClick={() =>
-                    updateStatus.mutate({
-                      orderId: String(order.order_id),
-                      status:
-                        editedStatus[order.order_id] !== undefined
-                          ? editedStatus[order.order_id]
-                          : order.status?.toUpperCase(),
-                    })
-                  }
-                  disabled={
-                    updateStatus.isPending ||
-                    (editedStatus[order.order_id] !== undefined
-                      ? editedStatus[order.order_id]
-                      : order.status?.toUpperCase()) ===
-                      order.status?.toUpperCase()
-                  }
-                >
-                  Save
-                </button>
+                  return choices.length ? (
+                    <>
+                      <select
+                        value={selectedStatus ?? ''}
+                        onChange={(e) =>
+                          setEditedStatus((prev) => ({
+                            ...prev,
+                            [order.order_id]: e.target.value as OStatus,
+                          }))
+                        }
+                        disabled={updateStatus.isPending}
+                      >
+                        {choices.map((choice) => (
+                          <option key={choice} value={choice}>
+                            {choice.charAt(0) + choice.slice(1).toLowerCase()}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        className="bg-orange-600 text-white px-2 py-1 rounded"
+                        onClick={() => updateStatus.mutate({
+                          orderId: String(order.order_id),
+                          status: selectedStatus as OStatus,
+                        }, {
+                          onSuccess: () => setEditedStatus((prev) => {
+                            const copy = { ...prev }
+                            delete copy[order.order_id]
+                            return copy
+                          }),
+                        })}
+                        disabled={updateStatus.isPending || currentStatus === selectedStatus.toLowerCase()}
+                      >
+                        Save
+                      </button>
+                    </>
+                  ) : (
+                    <span className="text-sm text-gray-600">
+                      {currentStatus === 'pending'
+                        ? 'Waiting for payment/order acceptance'
+                        : currentStatus === 'ready'
+                          ? 'Ready for driver'
+                          : 'View only'}
+                    </span>
+                  )
+                })()}
                 {updateStatus.isError &&
                   updateStatus.variables?.orderId ===
                     String(order.order_id) && (
@@ -125,9 +135,7 @@ const StoreOwnerOrders: React.FC = () => {
               </td>
               <td className="border px-2 py-1">
                 {/* Current Status column */}
-                {editedStatus[order.order_id] !== undefined
-                  ? editedStatus[order.order_id]
-                  : order.status?.toUpperCase()}
+                {order.status?.toUpperCase()}
               </td>
               <td className="border px-2 py-1">
                 {order.delivery_schedule_at
