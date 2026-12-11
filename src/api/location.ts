@@ -2,7 +2,7 @@ import type { TLocation } from "@/types/location.types"
 import { getToken, handleApiResponse } from "./user"
 import { url } from "./utils"
 
-export const createLocation = async (locationData: TLocation) => {
+export const createLocation = async (locationData: Omit<TLocation, 'id'>) => {
   const token = getToken()
   const res = await fetch(`${url}/location`, {
     method: 'POST',

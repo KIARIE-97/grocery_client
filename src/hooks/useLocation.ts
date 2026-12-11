@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 export const useCreateLocation = () => {
   const queryClient = useQueryClient()
 
-  return useMutation<TLocation, Error, TLocation>({
+  return useMutation<TLocation, Error, Omit<TLocation, 'id'>>({
     mutationKey: ['create-location'],
     mutationFn: (locationData) => createLocation(locationData),
     onSuccess: (data) => {

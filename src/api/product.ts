@@ -40,7 +40,7 @@ const getToken = () => {
 }
 //fetch all orders
 export const getProducts = async () => {
-  const res = await fetch(`${url}/products`)
+  const res = await fetch(`${url}/products`, { signal: AbortSignal.timeout(15000) })
   await handleApiResponse(res)
   return res.json()
 }

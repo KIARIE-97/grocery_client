@@ -40,7 +40,7 @@ const getToken = () => {
 //fetch all stores
 export const getStore = async () => {
   // const token = getToken()
-  const res = await fetch(`${url}/stores`, {
+  const res = await fetch(`${url}/stores`, { signal: AbortSignal.timeout(15000),
     headers: {
       // Authorization: `Bearer ${token}`,
       'Content-Type': 'application/json',
