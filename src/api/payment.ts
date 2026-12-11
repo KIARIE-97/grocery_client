@@ -101,7 +101,7 @@ export const getPayments = async () => {
 
 export const getPaymentsByUser = async (userId: number) => {
   const token = getToken()
-  const res = await fetch(`${url}/payments/user/${userId}`, {
+  const res = await fetch(`${url}/payment/user/${userId}`, {
     headers: {
       Authorization: `Bearer ${token}`,
       'Content-Type': 'application/json',

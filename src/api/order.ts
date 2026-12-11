@@ -75,9 +75,11 @@ export const getOrder = async (id: string) => {
 }
 //create order
 export const createOrder = async (orderData: TCreateOrder): Promise<TCartOrder> => {
+  const token = getToken()
   const res = await fetch(`${url}/orders`, {
     method: 'POST',
     headers: {
+      Authorization: `Bearer ${token}`,
       'Content-Type': 'application/json',
     },
     body: JSON.stringify(orderData),

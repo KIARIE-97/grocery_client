@@ -167,6 +167,18 @@ export default function OrderPlaced() {
                 </span>
               </span>
             </div>
+            <div className="flex items-start gap-2">
+              <CheckCircle className="w-4 h-4 mt-1" />
+              <span>
+                Payment Status:{' '}
+                <span className="font-medium capitalize">{order.payment_status}</span>
+                {order.payment_method === 'cash' && order.payment_status === 'pending' && (
+                  <span className="block text-gray-600 mt-1">
+                    Cash is due to the driver when your order is delivered.
+                  </span>
+                )}
+              </span>
+            </div>
           </div>
 
           <motion.div

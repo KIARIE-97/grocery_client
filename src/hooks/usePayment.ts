@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 export const useCreatePayment = () => {
   const queryClient = useQueryClient()
-  return useMutation<any, Error, { orderId: string; phone_number: string; amount?: number; paymentMethod?: string }>({
+  return useMutation<any, Error, { orderId: string; phone_number: string }>({
     mutationKey: ['createpayment'],
     mutationFn: ({ orderId, phone_number }) => {
       return createPayment(orderId, { phone_number });
