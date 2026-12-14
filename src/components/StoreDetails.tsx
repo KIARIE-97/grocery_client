@@ -65,6 +65,7 @@ function StoreDetails({ storeId }: StoreProductsProps) {
       type: 'ADD_TO_CART',
       payload: {
         id: product.id,
+        store_id: product.store?.id,
         product_name: product.product_name,
         product_price: product.product_price,
         product_image: product.product_image,
@@ -172,7 +173,10 @@ console.log('store categories', categories)
       >
         <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent z-10" />
         <img
-          src={store?.shop_image || '/default-store-image.jpg'}
+          src={
+            store?.shop_image ||
+            'https://images.unsplash.com/photo-1604719312566-8912e9227c6a?q=80&w=1470&auto=format&fit=crop'
+          }
           alt={store?.store_name}
           className="w-full h-full object-cover"
         />
@@ -250,10 +254,19 @@ console.log('store categories', categories)
             <div className="flex space-x-2 pb-2">
               {categories.map((category) => (
                 <button
-                  key={typeof category === 'string' ? category : JSON.stringify(category)}
-                  onClick={() => setActiveCategory(typeof category === 'string' ? category : '')}
+                  key={
+                    typeof category === 'string'
+                      ? category
+                      : JSON.stringify(category)
+                  }
+                  onClick={() =>
+                    setActiveCategory(
+                      typeof category === 'string' ? category : '',
+                    )
+                  }
                   className={`px-4 py-2 rounded-full text-sm whitespace-nowrap transition-colors ${
-                    activeCategory === (typeof category === 'string' ? category : '')
+                    activeCategory ===
+                    (typeof category === 'string' ? category : '')
                       ? 'bg-orange-500 text-white'
                       : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
                   }`}
@@ -326,7 +339,8 @@ console.log('store categories', categories)
 
                       {product.categories && (
                         <span className="inline-block bg-gray-100 text-gray-600 text-xs px-2 py-1 rounded-full mb-2">
-                          {Array.isArray(product.categories) && product.categories.length > 0
+                          {Array.isArray(product.categories) &&
+                          product.categories.length > 0
                             ? product.categories[0]?.category_name
                             : ''}
                         </span>

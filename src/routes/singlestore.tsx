@@ -47,6 +47,7 @@ function RouteComponent({ search }: { search: { Id: string } }) {
       type: 'ADD_TO_CART',
       payload: {
         id: product.id,
+        store_id: product.store?.id ?? id,
         product_name: product.product_name,
         product_price: product.product_price,
         product_image: product.product_image,

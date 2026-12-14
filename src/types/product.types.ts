@@ -20,6 +20,7 @@ export type TProduct = {
 }
 export type TCartItem = {
     id: number;
+    store_id?: number | string;
     product_name: string;
     product_price: number;
     product_image: string;

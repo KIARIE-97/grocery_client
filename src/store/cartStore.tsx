@@ -20,6 +20,18 @@ const CartContext = createContext<{
 const cartReducer = (state: CartState, action: Action): CartState => {
   switch (action.type) {
     case 'ADD_TO_CART':
+      if (
+        state.items.length > 0 &&
+        action.payload.store_id != null &&
+        state.items.some(
+          (item) =>
+            item.store_id != null &&
+            String(item.store_id) !== String(action.payload.store_id),
+        )
+      ) {
+        toast.error('A checkout can contain items from one store. Clear the cart or remove items from the other store first.')
+        return state
+      }
       const existing = state.items.find((item) => item.id === action.payload.id)
       if (existing) {
         const updatedItems = state.items.map((item) =>
