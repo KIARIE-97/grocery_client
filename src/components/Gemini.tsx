@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { X, MessageSquareText } from 'lucide-react'
+import { ShoppingCart, X, MessageSquareText } from 'lucide-react'
 import { useGenerateGemini } from '@/hooks/useGemini'
 import type { TGeminiResponse } from '@/api/gemini'
+import { useCart } from '@/store/cartStore'
 
 const prompts = [
   'Any new items similar to what I like?',
@@ -20,6 +21,7 @@ export const GrocerChat = () => {
   const [open, setOpen] = useState(false)
   const [prompt, setPrompt] = useState('')
   const { mutate: generate, status } = useGenerateGemini()
+  const { dispatch } = useCart()
   const [chatHistory, setChatHistory] = useState<
     {
       role: 'user' | 'assistant'
@@ -28,66 +30,19 @@ export const GrocerChat = () => {
     }[]
   >([])
 
-  const handlePrompt = (text: string) => {
+  const sendMessage = (text: string) => {
     const userMessage = text.trim()
-    if (!userMessage) return
+    if (!userMessage || status === 'pending') return
+
+    const history = chatHistory.slice(-8).map(({ role, message }) => ({
+      role,
+      message,
+    }))
 
     setChatHistory((prev) => [...prev, { role: 'user', message: userMessage }])
 
     generate(
-      { prompt: userMessage },
-      {
-        onSuccess: (data) => {
-          // Handle both nested and flat products array
-          const products = data.products?.length
-            ? data.products
-            : (data as any)?.response?.products || []
-
-          setChatHistory((prev) => [
-            ...prev,
-            {
-              role: 'assistant',
-              message: cleanResponse(
-                data.text || (data as any)?.response?.text || '',
-              ),
-              products: products,
-            },
-          ])
-        },
-        onError: () => {
-          setChatHistory((prev) => [
-            ...prev,
-            {
-              role: 'assistant',
-              message:
-                "Oops! I'm having trouble responding right now. Please try again in a moment.",
-            },
-          ])
-        },
-      },
-    )
-  }
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault()
-    const userMessage = prompt.trim()
-
-    if (!userMessage) {
-      setChatHistory((prev) => [
-        ...prev,
-        {
-          role: 'assistant',
-          message:
-            "I'd love to help! What would you like to know about our products?",
-        },
-      ])
-      return
-    }
-
-    setChatHistory((prev) => [...prev, { role: 'user', message: userMessage }])
-
-    generate(
-      { prompt: userMessage },
+      { prompt: userMessage, history },
       {
         onSuccess: (data) => {
           setChatHistory((prev) => [
@@ -111,8 +66,28 @@ export const GrocerChat = () => {
         },
       },
     )
+  }
+
+  const handlePrompt = (text: string) => sendMessage(text)
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault()
+    const userMessage = prompt.trim()
+
+    if (!userMessage) {
+      setChatHistory((prev) => [
+        ...prev,
+        {
+          role: 'assistant',
+          message:
+            "I'd love to help! What would you like to know about our products?",
+        },
+      ])
+      return
+    }
 
     setPrompt('')
+    sendMessage(userMessage)
   }
 
   return (
@@ -205,6 +180,30 @@ export const GrocerChat = () => {
                             <p className="text-xs font-medium truncate">
                               {product.name}
                             </p>
+                            <p className="text-xs text-gray-600">
+                              KSh {Number(product.price || 0).toFixed(2)}
+                              {product.size ? ` · ${product.size}` : ''}
+                            </p>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                dispatch({
+                                  type: 'ADD_TO_CART',
+                                  payload: {
+                                    id: product.id,
+                                    store_id: product.storeId,
+                                    product_name: product.name,
+                                    product_price: Number(product.price || 0),
+                                    product_image: product.imageUrl || '',
+                                    size: product.size || '',
+                                    quantity: 1,
+                                  },
+                                })
+                              }
+                              className="mt-2 flex w-full items-center justify-center gap-1 rounded bg-green-600 px-2 py-1 text-xs text-white hover:bg-green-700"
+                            >
+                              <ShoppingCart className="h-3 w-3" /> Add to cart
+                            </button>
                           </div>
                         ))}
                       </div>

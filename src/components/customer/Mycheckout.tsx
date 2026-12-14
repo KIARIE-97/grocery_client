@@ -163,9 +163,9 @@ const navigate = useNavigate()
       0,
     ) || 0
   const taxAmount = order?.tax_amount || 20
-  const deliveryFee = Number(order?.delivery_fee) || 50
+  // const deliveryFee = Number(order?.delivery_fee) || 50
   const discountAmount = Number(order?.discount_amount) || 5
-  const total = subtotal + taxAmount + deliveryFee - discountAmount
+  const total = subtotal + taxAmount - discountAmount
 console.log('Order totals:', order)
 
   if (orderLoading || locationsLoading) {
@@ -508,10 +508,10 @@ console.log('Order totals:', order)
               <span className="text-gray-600">Tax</span>
               <span>Ksh{taxAmount.toFixed(2)}</span>
             </div>
-            <div className="flex justify-between">
+            {/* <div className="flex justify-between">
               <span className="text-gray-600">Delivery Fee</span>
               <span>Ksh{deliveryFee.toFixed(2)}</span>
-            </div>
+            </div> */}
             {discountAmount > 0 && (
               <div className="flex justify-between text-green-600">
                 <span>Discount</span>

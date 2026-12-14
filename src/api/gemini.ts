@@ -18,12 +18,16 @@ const getToken = () => {
 
 export type TGeminiRequest = {
   prompt: string
+  history?: { role: 'user' | 'assistant'; message: string }[]
 }
 
 export type TGeminiProduct = {
   id: number
   name: string
   imageUrl: string
+  price: number
+  size?: string
+  storeId?: number
 }
 
 export type TGeminiResponse = {

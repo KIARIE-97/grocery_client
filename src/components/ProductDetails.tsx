@@ -47,6 +47,7 @@ const AddToCartButton = ({ product }: { product: any }) => {
       type: 'ADD_TO_CART',
       payload: {
         ...product,
+        store_id: product.store?.id,
         quantity: 1,
       },
     })
